@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Simulation / lint output
+obj_dir/
+*.vcd
+*.fst
+*.log
+
+# Generated test vectors that can be rebuilt without external data
+model/vectors/kproj/
+
+# PDK and licensed files must never be committed
+pdk/
+*.lib
+*.db
+*.lef
+*.gds
+*.oas
