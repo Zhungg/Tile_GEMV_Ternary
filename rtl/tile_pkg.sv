@@ -7,7 +7,7 @@ package tile_pkg;
   parameter int K_PAR       = 4;      // input elements per lane per cycle
   parameter int W_BITS      = 2;      // ternary weight code width
   parameter int X_W         = 8;      // INT8 activation
-  parameter int ACC_W       = 32;     // signed accumulator
+  parameter int ACC_W       = 24;     // signed accumulator, |acc| <= 65532 * 128 < 2^23
   parameter int M_W         = 16;     // requant multiplier (unsigned)
   parameter int SH_W        = 5;      // requant shift, 0..31
   parameter int WSRAM_BYTES = 32768;
