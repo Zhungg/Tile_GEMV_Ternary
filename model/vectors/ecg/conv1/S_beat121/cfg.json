@@ -1,0 +1,13 @@
+{
+  "SRC": 0,
+  "out": 0,
+  "relu": 1,
+  "K": 80,
+  "N": 32,
+  "T": 180,
+  "X_STRIDE": 16,
+  "W_BASE": 0,
+  "X_BASE": 0,
+  "Y_BASE": 0,
+  "P_BASE": 0
+}
