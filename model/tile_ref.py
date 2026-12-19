@@ -14,6 +14,7 @@ W_BITS = 2
 WW = N_LANE * K_PAR * W_BITS          # 128-bit weight word
 M_MAX = (1 << 16) - 1
 SH_MAX = 31
+ACC_W = 24                            # spec 3, signed accumulator
 
 CODE_ZERO, CODE_POS, CODE_NEG = 0b00, 0b01, 0b11
 
@@ -120,10 +121,10 @@ def run_tile(words: list[int], x_buf: np.ndarray, cfg: dict, params: list[int] |
             acc = np.zeros(N_LANE, dtype=np.int64)
             for kb in range(nkb):
                 acc += dec[rg * nkb + kb] @ x_buf[base + kb * K_PAR: base + (kb + 1) * K_PAR]
+            if ((acc < -(1 << (ACC_W - 1))) | (acc >= (1 << (ACC_W - 1)))).any():
+                raise OverflowError(f"accumulator overflow, ACC_W = {ACC_W}")
             rows = slice(rg * N_LANE, (rg + 1) * N_LANE)
             y[t, rows] = acc if cfg["out"] == 1 else requant(acc, bias[rows], m[rows], sh[rows], cfg["relu"])
-    if cfg["out"] == 1 and (np.abs(y) >= (1 << 31)).any():
-        raise OverflowError("INT32 accumulator overflow")
     return y
 
 
