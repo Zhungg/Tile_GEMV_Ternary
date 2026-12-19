@@ -34,6 +34,7 @@ Mọi tham số là `parameter` trong `rtl/tile_pkg.sv`. Giá trị mặc địn
 | `ACC_W` | 24 | độ rộng accumulator có dấu |
 | `M_W` | 16 | độ rộng hệ số requant `M` (không dấu) |
 | `SH_W` | 5 | độ rộng `shift` (0-31) |
+| `N_RQ` | 1 | số đơn vị requant chạy song song |
 | `WSRAM_BYTES` | 32768 | Weight SRAM |
 | `XBUF_BYTES` | 4096 | buffer activation vào |
 | `YBUF_BYTES` | 8192 | buffer output |
@@ -127,6 +128,8 @@ y = clamp(r, lo, 127),  lo = 0 nếu MODE.RELU = 1, ngược lại lo = -128
 
 `>>>` là dịch phải số học (floor). Phép làm tròn là round-half-up: điểm giữa làm tròn về +∞. Ràng buộc: `N ≤ PARAM_DEPTH`.
 
+Thông lượng requant: tile có `N_RQ` đơn vị requant pipelined, mỗi đơn vị nhận 1 lane mỗi chu kỳ. Accumulator có double-buffer. Khi row-group `rg` tích lũy xong, `acc` chuyển sang buffer phụ và được requant trong `N_LANE/N_RQ` chu kỳ, cùng lúc row-group `rg+1` tích lũy vào buffer chính. Nếu `rg+1` xong trước khi buffer phụ được requant hết, datapath stall. Do đó mỗi row-group tốn `max(K_pad/K_PAR, N_LANE/N_RQ)` chu kỳ, cộng thêm phần drain của row-group cuối. Với `N_RQ = 1`, stall chỉ xảy ra khi `K_pad < 64`. Chế độ INT32 thô dùng cùng đường ghi Y nên có cùng giới hạn này.
+
 `MODE.OUT = 1` (INT32 thô): `Y = acc`, mở rộng dấu từ `ACC_W` lên 32 bit. Không cộng bias, không đọc P. Mỗi output chiếm 4 byte little-endian.
 
 ## 6. Ánh xạ workload
@@ -150,13 +153,13 @@ M     = floor(γ_c * 2^(SH - s_c) + 0.5)
 
 | Lớp | Cin→Cout | Ksize | T | K | K_pad | Số từ W | Chu kỳ |
 |---|---|---|---|---|---|---|---|
-| conv0 | 1→16 | 7 | 360 | 7 | 8 | 2 | 720 |
+| conv0 | 1→16 | 7 | 360 | 7 | 8 | 2 | 5 760 |
 | conv1 | 16→32 | 5 | 180 | 80 | 80 | 40 | 7 200 |
 | conv2 | 32→64 | 3 | 90 | 96 | 96 | 96 | 8 640 |
 | conv3 | 64→64 | 3 | 45 | 192 | 192 | 192 | 8 640 |
-| Tổng | | | | | | 330 (5 280 B) | 25 200 |
+| Tổng | | | | | | 330 (5 280 B) | 30 240 |
 
-Chu kỳ = `T * (N/N_LANE) * (K_pad/K_PAR)`, chưa tính I/O và overhead điều khiển. Ước lượng: 126 µs ở 200 MHz, 504 µs ở 50 MHz. MaxPool(2) sau conv0-conv2 chạy trên host.
+Chu kỳ = `T * (N/N_LANE) * max(K_pad/K_PAR, N_LANE/N_RQ)` (mục 5.3), chưa tính I/O, drain và overhead điều khiển. Với `N_RQ = 1`, conv0 bị giới hạn bởi requant (16 thay vì 2 chu kỳ mỗi row-group). Các lớp còn lại bị giới hạn bởi MAC. Ước lượng: 151 µs ở 200 MHz, 605 µs ở 50 MHz. MaxPool(2) sau conv0-conv2 chạy trên host.
 
 ### 6.2 BitNet b1.58 2B4T `k_proj`
 
@@ -171,7 +174,7 @@ acc = W_q · x_q                                     # tile, INT32, bit-exact
 y   = acc / s_x * γ                                 # host, float32; γ = weight_scale
 ```
 
-- Khối lượng: 640 × 640 = 25 600 chu kỳ, tức 128 µs ở 200 MHz.
+- Khối lượng: 640 × 640 = 25 600 chu kỳ (`K_pad/K_PAR = 640 ≥ 16`, requant không gây stall), tức 128 µs ở 200 MHz.
 - Trọng số: 409 600 B mỗi token. SPI 1 bit ở 50 MHz cần khoảng 65.5 ms, nên workload này bị giới hạn bởi I/O.
 
 ## 7. Bản đồ địa chỉ
