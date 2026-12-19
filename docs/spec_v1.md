@@ -31,7 +31,7 @@ Mọi tham số là `parameter` trong `rtl/tile_pkg.sv`. Giá trị mặc địn
 | `K_PAR` | 4 | số phần tử input mỗi lane xử lý mỗi chu kỳ |
 | `W_BITS` | 2 | bit mỗi trọng số ternary |
 | `X_W` | 8 | độ rộng activation INT8 |
-| `ACC_W` | 32 | độ rộng accumulator có dấu |
+| `ACC_W` | 24 | độ rộng accumulator có dấu |
 | `M_W` | 16 | độ rộng hệ số requant `M` (không dấu) |
 | `SH_W` | 5 | độ rộng `shift` (0-31) |
 | `WSRAM_BYTES` | 32768 | Weight SRAM |
@@ -93,7 +93,7 @@ for t in 0..T-1:                              # vị trí output (T = 1 cho GEMV
 ```
 
 - Mỗi lane mỗi chu kỳ cộng 4 số hạng thuộc {x, -x, 0}. Không có bộ nhân.
-- `|acc| ≤ K_pad * 128`. Với `K_pad ≤ 65532`, giá trị nằm gọn trong 24 bit, nên `ACC_W = 32` không tràn.
+- `|acc| ≤ K_pad * 128`. Với `K_pad ≤ 65532`, `|acc| < 2^23`, nên `ACC_W = 24` không tràn. `DIM_K` tối đa 65532.
 
 ### 5.2 Conv 1D như GEMV
 
@@ -127,7 +127,7 @@ y = clamp(r, lo, 127),  lo = 0 nếu MODE.RELU = 1, ngược lại lo = -128
 
 `>>>` là dịch phải số học (floor). Phép làm tròn là round-half-up: điểm giữa làm tròn về +∞. Ràng buộc: `N ≤ PARAM_DEPTH`.
 
-`MODE.OUT = 1` (INT32 thô): `Y = acc`. Không cộng bias, không đọc P. Mỗi output chiếm 4 byte little-endian.
+`MODE.OUT = 1` (INT32 thô): `Y = acc`, mở rộng dấu từ `ACC_W` lên 32 bit. Không cộng bias, không đọc P. Mỗi output chiếm 4 byte little-endian.
 
 ## 6. Ánh xạ workload
 
