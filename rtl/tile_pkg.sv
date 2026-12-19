@@ -1,4 +1,6 @@
 // Tile GEMV ternary: shared parameters. Defaults follow docs/spec_v1.md section 3.
+// Not every module uses every parameter, so UNUSEDPARAM is off for the package.
+/* verilator lint_off UNUSEDPARAM */
 package tile_pkg;
 
   parameter int N_LANE      = 16;     // output rows computed in parallel
@@ -23,3 +25,4 @@ package tile_pkg;
   localparam logic [W_BITS-1:0] W_NEG  = 2'b11;
 
 endpackage
+/* verilator lint_on UNUSEDPARAM */
