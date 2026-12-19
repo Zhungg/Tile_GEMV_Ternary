@@ -10,6 +10,7 @@ package tile_pkg;
   parameter int ACC_W       = 24;     // signed accumulator, |acc| <= 65532 * 128 < 2^23
   parameter int M_W         = 16;     // requant multiplier (unsigned)
   parameter int SH_W        = 5;      // requant shift, 0..31
+  parameter int N_RQ        = 1;      // parallel requant units, N_LANE / N_RQ cycles per row group
   parameter int WSRAM_BYTES = 32768;
   parameter int XBUF_BYTES  = 4096;
   parameter int YBUF_BYTES  = 8192;
