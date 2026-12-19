@@ -17,7 +17,7 @@ module tern_dot
     sum = '0;
     for (int j = 0; j < KP; j++) begin
       xe[j] = SW'($signed(x[j*XW +: XW]));
-      unique case (w[j*W_BITS +: W_BITS])
+      case (w[j*W_BITS +: W_BITS])
         W_POS:   sum = sum + xe[j];
         W_NEG:   sum = sum - xe[j];
         default: ;   // W_ZERO and reserved 2'b10
